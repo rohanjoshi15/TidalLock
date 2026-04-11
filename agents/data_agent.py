@@ -1,0 +1,60 @@
+"""
+Data Agent.
+Worker: SQL/pandas/analysis tasks.
+"""
+from datetime import datetime
+import json
+from config import MCP_SERVERS, LLM_WORKER, MAX_TOKENS_WORKER
+from agents.base_agent import create_agent_app, Message
+from agents.llm_loop import run_llm_with_mcp
+
+AGENT_CARD = {
+    "name": "Data Agent",
+    "description": "Worker agent for executing SQL and Python data analysis.",
+    "url": "http://localhost:8005",
+    "version": "1.0.0",
+    "capabilities": {},
+    "skills": [{"id": "data", "name": "Data Analysis", "description": "SQL, Python data analysis, charting"}]
+}
+
+async def run_data_agent(task_id: str, message: Message, task_store: dict) -> None:
+    task_store[task_id]["status"] = {"state": "working", "timestamp": datetime.utcnow().isoformat()}
+    try:
+        user_text = next((p.text for p in message.parts if p.type == "text"), "")
+        payload = next((p.data for p in message.parts if p.type == "data" and p.data), {})
+
+        system_prompt = (
+            "You are the Data Agent. Your ONLY job is to execute SQL queries and Python analysis code using the provided tools.\n"
+            "INSTRUCTIONS:\n"
+            "1. Read the user's task and any 'REQUIRED CONTEXT FROM PREVIOUS TASKS'.\n"
+            "2. If analysing data, use `run_python` and provide self-contained code.\n"
+            "3. Execute the appropriate tool immediately. Output the JSON exact tool call only.\n"
+            "FORMATTING: If you cannot use native tool-calls, provide it in a JSON block:\n"
+            "```json\n"
+            "{\n"
+            "  \"function\": \"run_python\",\n"
+            "  \"arguments\": {\"code\": \"<code>\"}\n"
+            "}\n"
+            "```"
+        )
+
+        result, tokens_in, tokens_out = await run_llm_with_mcp(
+            system_prompt=system_prompt,
+            user_message=f"Task: {user_text}\n\nPayload: {json.dumps(payload)}",
+            mcp_server_path=MCP_SERVERS["data"],
+            model=LLM_WORKER,
+            max_tokens=MAX_TOKENS_WORKER,
+        )
+
+        task_store[task_id].update({
+            "status": {"state": "completed", "timestamp": datetime.utcnow().isoformat()},
+            "artifacts": [{"name": "result", "parts": [{"type": "text", "text": result}], "index": 0}]
+        })
+    except Exception as e:
+        task_store[task_id]["status"] = {
+            "state": "failed",
+            "message": str(e),
+            "timestamp": datetime.utcnow().isoformat()
+        }
+
+app = create_agent_app(run_data_agent, AGENT_CARD)

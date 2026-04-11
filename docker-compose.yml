@@ -1,0 +1,81 @@
+# FROM python:3.12-slim
+# WORKDIR /app
+# COPY requirements.txt .
+# RUN pip install -r requirements.txt
+# COPY . .
+
+version: "3.9"
+
+x-agent-common: &agent-common
+  build: .
+  env_file: .env
+  environment:
+    - REDIS_URL=redis://redis:6379/0
+  depends_on:
+    redis:
+      condition: service_healthy
+  volumes:
+    - ./db:/app/db
+    - ./sample_files:/app/sample_files
+  restart: unless-stopped
+
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  planner:
+    <<: *agent-common
+    ports:
+      - "8001:8001"
+    command: ["uvicorn", "agents.planner_agent:app", "--host", "0.0.0.0", "--port", "8001"]
+
+  document:
+    <<: *agent-common
+    ports:
+      - "8002:8002"
+    command: ["uvicorn", "agents.document_agent:app", "--host", "0.0.0.0", "--port", "8002"]
+
+  research:
+    <<: *agent-common
+    ports:
+      - "8003:8003"
+    command: ["uvicorn", "agents.research_agent:app", "--host", "0.0.0.0", "--port", "8003"]
+
+  comms:
+    <<: *agent-common
+    ports:
+      - "8004:8004"
+    command: ["uvicorn", "agents.comms_agent:app", "--host", "0.0.0.0", "--port", "8004"]
+
+  data:
+    <<: *agent-common
+    ports:
+      - "8005:8005"
+    command: ["uvicorn", "agents.data_agent:app", "--host", "0.0.0.0", "--port", "8005"]
+
+  memory:
+    <<: *agent-common
+    ports:
+      - "8006:8006"
+    command: ["uvicorn", "agents.memory_agent:app", "--host", "0.0.0.0", "--port", "8006"]
+
+  ui:
+    <<: *agent-common
+    ports:
+      - "7860:7860"
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - PLANNER_URL=http://planner:8001
+      - DOCUMENT_URL=http://document:8002
+      - RESEARCH_URL=http://research:8003
+      - COMMS_URL=http://comms:8004
+      - DATA_URL=http://data:8005
+      - MEMORY_URL=http://memory:8006
+    command: ["python", "app.py"]

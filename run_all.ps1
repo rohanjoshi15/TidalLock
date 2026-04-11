@@ -1,0 +1,35 @@
+try {
+    $redisPing = redis-cli ping
+    if ($redisPing -ne "PONG") { throw "redis fail" }
+} catch {
+    try {
+        $memuraiPing = memurai-cli ping
+        if ($memuraiPing -ne "PONG") { throw "memurai fail" }
+    } catch {
+        Write-Warning "Redis does not appear to be running. Agents may fail to dispatch tasks."
+    }
+}
+
+.\venv\Scripts\Activate.ps1
+
+$agents = @(
+    @{name="Planner"; cmd="uvicorn agents.planner_agent:app --host 0.0.0.0 --port 8001"},
+    @{name="Document"; cmd="uvicorn agents.document_agent:app --host 0.0.0.0 --port 8002"},
+    @{name="Research"; cmd="uvicorn agents.research_agent:app --host 0.0.0.0 --port 8003"},
+    @{name="Comms"; cmd="uvicorn agents.comms_agent:app --host 0.0.0.0 --port 8004"},
+    @{name="Data"; cmd="uvicorn agents.data_agent:app --host 0.0.0.0 --port 8005"},
+    @{name="Memory"; cmd="uvicorn agents.memory_agent:app --host 0.0.0.0 --port 8006"},
+    @{name="Browser"; cmd="uvicorn agents.browser_agent:app --host 0.0.0.0 --port 8007"},
+    @{name="Scheduler"; cmd="uvicorn agents.scheduler_agent:app --host 0.0.0.0 --port 8008"}
+)
+
+foreach ($agent in $agents) {
+    Write-Host "Starting $($agent.name) Agent..."
+    Start-Process powershell -NoExit -ArgumentList "-Command `".\venv\Scripts\Activate.ps1; $($agent.cmd)`""
+    Start-Sleep -Seconds 3
+}
+
+Write-Host "Starting UI..."
+Start-Process powershell -NoExit -ArgumentList "-Command `".\venv\Scripts\Activate.ps1; python app.py`""
+
+Write-Host "All services started! Open UI at http://localhost:7860"
