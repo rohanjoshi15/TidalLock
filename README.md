@@ -1,4 +1,4 @@
-# PHAROS: Post-market Health And Regulatory Oversight System
+# TIDALLOCK
 ### Universal Multi-Agent Framework with Hybrid A2A & MCP Architecture
 
 PHAROS is a production-grade, modular multi-agent system designed for autonomous regulatory research, clinical document analysis, and healthcare oversight. It leverages a unique hybrid architecture combining the **Agent-to-Agent (A2A)** orchestration protocol with the **Model Context Protocol (MCP)** for secure tool execution.
