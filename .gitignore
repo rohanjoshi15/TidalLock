@@ -13,3 +13,4 @@ venv/
 # OS
 .DS_Store
 db/*.db
+db/*.db
