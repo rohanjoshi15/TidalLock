@@ -1,0 +1,2 @@
+patient_id,patient_name,room,heart_rate,spo2,systolic,diastolic,temperature,resp_rate,etco2
+PT987654321,Jane Doe,ICU-B,110,96,135,80,38.2,18,35

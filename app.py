@@ -78,7 +78,7 @@ async def run_agent(goal: str, file_path: str):
 
 with gr.Blocks(
     theme=gr.themes.Soft(),
-    title="PHAROS — Post-market Health And Regulatory Oversight System",
+    title="TideLock",
     css="""
 /* 🌌 Background */
 body {
@@ -162,32 +162,40 @@ body {
     # 🌊 HERO
     gr.Markdown("""
     <div class="hero">
-        <div class="title">PHAROS</div>
-        <div class="subtitle">Post-market Health And Regulatory Oversight System</div>
+        <div class="title">TidalLock</div>
+        <div class="subtitle">Multiagent Workflow</div>
     </div>
     """)
     gr.Markdown("Submit a regulatory query, or upload a radiology report for AI diagnostic context.")
     
-    with gr.Row():
-        with gr.Column(scale=2, elem_classes="section input-card"):
-            goal_input = gr.Textbox(label="Natural Language Query", lines=3, placeholder="e.g. give me a safety report on Philips patient monitors", show_label=False)
-            file_upload = gr.File(label="Upload Radiology PDF (Mode B)", type="filepath")
-            pdf_download = gr.File(label="Download Generated Reports")
+    # 🧠 INPUT SECTION
+    with gr.Column(elem_classes="section input-card"):
+        gr.Markdown("## Submit Task")
+        goal_input = gr.Textbox(label="Natural Language Query", lines=3, placeholder="e.g. give me a safety report on Philips patient monitors", show_label=False)
+        file_upload = gr.File(label="Upload Radiology PDF (Mode B)", type="filepath")
+        
+        with gr.Row():
+            btn_preset_1 = gr.Button("Analyse document")
+            btn_preset_2 = gr.Button("Research topic")
+            btn_preset_3 = gr.Button("Send report")
             
-            with gr.Row():
-                btn_preset_1 = gr.Button("Analyse document")
-                btn_preset_2 = gr.Button("Research topic")
-                btn_preset_3 = gr.Button("Send report")
-                
-            submit_btn = gr.Button("Submit Task", variant="primary")
-            
-        with gr.Column(scale=3):
-            gr.Markdown("## Agent Output")
-            agent_output = gr.Textbox(lines=10, interactive=False, elem_classes="output", show_label=False)
-            gr.Markdown("## Live Task Log")
-            task_log = gr.Textbox(lines=10, interactive=False, elem_classes="logs", show_label=False)
-            gr.Markdown("## Task Decomposition Graph")
-            task_graph = gr.JSON(label="")
+        submit_btn = gr.Button("Submit Task", variant="primary")
+
+    # 📤 OUTPUT
+    with gr.Column(elem_classes="section"):
+        gr.Markdown("## Agent Output")
+        agent_output = gr.Textbox(lines=15, interactive=False, elem_classes="output", show_label=False)
+        pdf_download = gr.File(label="Download Generated Reports")
+
+    # 📡 LOGS
+    with gr.Column(elem_classes="section"):
+        gr.Markdown("## Live Task Logs")
+        task_log = gr.Textbox(lines=10, interactive=False, elem_classes="logs", show_label=False)
+
+    # 🧩 GRAPH
+    with gr.Column(elem_classes="section"):
+        gr.Markdown("## Task Decomposition Graph")
+        task_graph = gr.JSON(label="")
             
     btn_preset_1.click(
         lambda: "Summarise the attached document and extract all key points and action items", 

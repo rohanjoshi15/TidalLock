@@ -40,6 +40,9 @@ uvicorn agents.browser_agent:app --host 0.0.0.0 --port 8007 &
 echo "Starting Scheduler Agent..."
 uvicorn agents.scheduler_agent:app --host 0.0.0.0 --port 8008 &
 
+echo "Starting IntelliVue Agent..."
+uvicorn agents.intellivue_agent:app --host 0.0.0.0 --port 8009 &
+
 echo "Waiting for agents to start..."
 sleep 3
 
