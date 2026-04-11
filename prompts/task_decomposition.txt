@@ -8,6 +8,7 @@ AVAILABLE WORKER AGENTS:
 - memory: Stores and retrieves long-term semantic knowledge.
 - browser: Automates real web browsers using Playwright for internal scraping.
 - scheduler: Schedules cron/background tasks.
+- intellivue: Processes, parses, and enriches clinical vitals from Philips IntelliVue monitors (HL7, CSV, API JSON) and generates clinical alert reports.
 
 PHASE 0 — QUERY CLASSIFICATION & DECOMPOSITION
 Classify the user's query and output a strictly valid JSON task graph using `depends_on` arrays for sequence mapping.
@@ -43,6 +44,11 @@ MODE F — VISUAL WEB AUTOMATION
 Triggered by: "Navigate this website, click the login button, and take a screenshot."
 Example Subtasks:
 t1: agent 'browser' to use Playwright automation to visually drive the browser.
+
+MODE G — INTELLIVUE CLINICAL VITALS PROCESSING
+Triggered by: "Analyze these clinical vitals", "Process this HL7 data", or "Process this CSV payload from IntelliVue". 
+Example Subtasks:
+t1: agent 'intellivue' to process the provided HL7, CSV, or Gateway JSON telemetry data and calculate clinical statuses and alerts.
 
 OUTPUT FORMAT:
 Return ONLY valid JSON. No markdown code blocks, no preamble. For 'description', explicitly instruct the agent to stick ONLY to its domain (e.g. tell the data agent NOT to draft emails, tell the comms agent NOT to analyze data).

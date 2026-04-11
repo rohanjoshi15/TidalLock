@@ -44,6 +44,7 @@ class TaskResponse(BaseModel):
     id: str
     status: TaskStatus
     artifacts: Optional[List[Artifact]] = None
+    log: Optional[List[str]] = Field(default_factory=list)
 
 def create_agent_app(agent_fn: Callable, agent_card: dict) -> FastAPI:
     """
@@ -72,7 +73,8 @@ def create_agent_app(agent_fn: Callable, agent_card: dict) -> FastAPI:
         task_store[task_id] = {
             "id": task_id,
             "status": status.model_dump(),
-            "artifacts": []
+            "artifacts": [],
+            "log": []
         }
         bg_tasks.add_task(agent_fn, task_id, request.message, task_store)
         return TaskResponse(id=task_id, status=status)

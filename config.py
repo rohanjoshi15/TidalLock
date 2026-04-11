@@ -14,6 +14,7 @@ CHROMA_PATH   = os.getenv("CHROMA_PATH",   "db/memory")
 UI_PORT = int(os.getenv("UI_PORT", "7860"))
 MAX_TOKENS_PLANNER = 4096
 MAX_TOKENS_WORKER  = 4096
+SIMPLE_QUERY_WORD_LIMIT = int(os.getenv("SIMPLE_QUERY_WORD_LIMIT", "15"))
 
 AGENTS = {
     "planner": os.getenv("PLANNER_URL", "http://localhost:8001"),
@@ -23,7 +24,8 @@ AGENTS = {
     "data": os.getenv("DATA_URL", "http://localhost:8005"),
     "memory": os.getenv("MEMORY_URL", "http://localhost:8006"),
     "browser": os.getenv("BROWSER_URL", "http://localhost:8007"),
-    "scheduler": os.getenv("SCHEDULER_URL", "http://localhost:8008")
+    "scheduler": os.getenv("SCHEDULER_URL", "http://localhost:8008"),
+    "intellivue": os.getenv("INTELLIVUE_URL", "http://localhost:8009")
 }
 
 MCP_SERVERS = {
