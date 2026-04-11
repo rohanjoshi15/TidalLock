@@ -14,6 +14,7 @@ CHROMA_PATH   = os.getenv("CHROMA_PATH",   "db/memory")
 UI_PORT = int(os.getenv("UI_PORT", "7860"))
 MAX_TOKENS_PLANNER = 4096
 MAX_TOKENS_WORKER  = 4096
+SIMPLE_QUERY_WORD_LIMIT = int(os.getenv("SIMPLE_QUERY_WORD_LIMIT", "15"))
 
 AGENTS = {
     "planner": os.getenv("PLANNER_URL", "http://localhost:8001"),

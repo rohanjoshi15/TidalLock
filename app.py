@@ -7,6 +7,7 @@ import httpx
 import gradio as gr
 from config import AGENT_API_KEY, AGENTS
 
+
 async def run_agent(goal: str, file_path: str):
     if not goal.strip():
         yield "Final Output: Error", "Error: Goal cannot be empty.", "{}", None
@@ -27,22 +28,16 @@ async def run_agent(goal: str, file_path: str):
     planner_url = AGENTS.get("planner")
     headers = {"X-Agent-Key": AGENT_API_KEY}
     
-    log = []
-    
-    def log_msg(m: str):
-        log.append(f"• {m}")
-        return "\n".join(log)
-
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:
             resp = await client.post(f"{planner_url}/tasks/send", json=task_request, headers=headers)
             resp.raise_for_status()
             task_id = resp.json()["id"]
     except Exception as e:
-        yield "Final Output: Error", log_msg(f"Failed to submit task to Planner: {str(e)}"), "{}", None
+        yield "Final Output: Error", f"• Failed to submit task to Planner: {str(e)}", "{}", None
         return
 
-    yield "Wait...", log_msg(f"Task {task_id} submitted to Planner. Polling for updates..."), "{}", None
+    yield "Wait...", f"• Task submitted. Polling for updates...", "{}", None
 
     while True:
         try:
@@ -53,6 +48,11 @@ async def run_agent(goal: str, file_path: str):
                 
                 state = data["status"]["state"]
                 artifacts = data.get("artifacts", [])
+                remote_logs = data.get("log", [])
+                
+                log_feed = [f"• Task {task_id} submitted to Planner..."]
+                log_feed.extend([f"• {msg}" for msg in remote_logs])
+                ui_log_str = "\n".join(log_feed)
                 
                 if state == "completed":
                     final_text = artifacts[0]["parts"][0]["text"] if artifacts else "No text returned."
@@ -60,28 +60,117 @@ async def run_agent(goal: str, file_path: str):
                     paths = re.findall(r'[a-zA-Z0-9_\-\./\\]+\.(?:pdf|docx|xlsx|xls|csv)', final_text)
                     download_files = [p for p in set(paths) if __import__('os').path.exists(p)]
                     if not download_files: download_files = None
-                    yield final_text, log_msg(f"Task completed successfully."), json.dumps(data, indent=2), download_files
+                    ui_log_str += "\n• Task completed successfully."
+                    yield final_text, ui_log_str, json.dumps(data, indent=2), download_files
                     break
                 elif state == "failed":
                     err = data["status"].get("message", "Unknown error")
-                    yield f"Task Failed:\n{err}", log_msg(f"Task failed: {err}"), json.dumps(data, indent=2), None
+                    ui_log_str += f"\n• Task failed: {err}"
+                    yield f"Task Failed:\n{err}", ui_log_str, json.dumps(data, indent=2), None
                     break
                 else:
-                    msg = data["status"].get("message", "Working...")
-                    yield f"Processing... State: {state}", log_msg(f"State: {state} - {msg}"), json.dumps(data, indent=2), None
+                    yield f"Processing... State: {state}", ui_log_str, json.dumps(data, indent=2), None
                     
         except Exception as e:
-            yield "Polling Error", log_msg(f"Error fetching status: {str(e)}"), "{}", None
+            yield "Polling Error", f"• Error fetching status: {str(e)}", "{}", None
             
         await asyncio.sleep(0.5)
 
-with gr.Blocks(theme=gr.themes.Soft(), title="PHAROS — Post-market Health And Regulatory Oversight System") as demo:
-    gr.Markdown("# PHAROS — Post-market Health And Regulatory Oversight System")
+with gr.Blocks(
+    theme=gr.themes.Soft(),
+    title="PHAROS — Post-market Health And Regulatory Oversight System",
+    css="""
+/* 🌌 Background */
+body {
+    background: linear-gradient(135deg, #020617, #0f172a, #1e293b);
+    color: white;
+    font-family: 'Inter', sans-serif;
+}
+
+/* 🌊 HERO */
+.hero {
+    text-align: center;
+    padding: 100px 20px 60px;
+}
+
+.title {
+    font-size: clamp(60px, 10vw, 120px);  /* responsive */
+    font-weight: 900;
+    letter-spacing: -2px;
+
+    background: linear-gradient(90deg, #38bdf8, #818cf8, #38bdf8);
+    background-size: 200% auto;
+    color: transparent;
+    -webkit-background-clip: text;
+
+    animation: shine 3s linear infinite;
+
+    text-shadow: 
+        0 0 20px rgba(56, 189, 248, 0.4),
+        0 0 40px rgba(129, 140, 248, 0.3);
+}
+
+@keyframes shine {
+    to {
+        background-position: 200% center;
+    }
+}
+
+.subtitle {
+    font-size: 22px;
+    color: #94a3b8;
+    margin-top: 10px;
+}
+
+/* Sections */
+.section {
+    margin-top: 50px;
+}
+
+/* Card */
+.input-card {
+    background: rgba(15, 23, 42, 0.8);
+    padding: 25px;
+    border-radius: 14px;
+    border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+/* Buttons */
+.gr-button {
+    border-radius: 10px;
+    font-size: 16px;
+}
+
+/* Output */
+.output textarea {
+    background: #020617 !important;
+    color: #22c55e !important;
+    font-size: 15px;
+}
+
+/* Logs */
+.logs textarea {
+    height: 260px !important;
+    overflow-y: scroll !important;
+    background: #020617 !important;
+    color: #38bdf8 !important;
+    font-family: monospace;
+}
+"""
+) as demo:
+
+    # 🌊 HERO
+    gr.Markdown("""
+    <div class="hero">
+        <div class="title">PHAROS</div>
+        <div class="subtitle">Post-market Health And Regulatory Oversight System</div>
+    </div>
+    """)
     gr.Markdown("Submit a regulatory query, or upload a radiology report for AI diagnostic context.")
     
     with gr.Row():
-        with gr.Column(scale=2):
-            goal_input = gr.Textbox(label="Natural Language Query", lines=3, placeholder="e.g. give me a safety report on Philips patient monitors")
+        with gr.Column(scale=2, elem_classes="section input-card"):
+            goal_input = gr.Textbox(label="Natural Language Query", lines=3, placeholder="e.g. give me a safety report on Philips patient monitors", show_label=False)
             file_upload = gr.File(label="Upload Radiology PDF (Mode B)", type="filepath")
             pdf_download = gr.File(label="Download Generated Reports")
             
@@ -93,9 +182,12 @@ with gr.Blocks(theme=gr.themes.Soft(), title="PHAROS — Post-market Health And 
             submit_btn = gr.Button("Submit Task", variant="primary")
             
         with gr.Column(scale=3):
-            agent_output = gr.Textbox(label="Agent Output", lines=20, interactive=False)
-            task_log = gr.Textbox(label="Live Task Log", lines=10, interactive=False)
-            task_graph = gr.JSON(label="Task Decomposition Graph")
+            gr.Markdown("## Agent Output")
+            agent_output = gr.Textbox(lines=10, interactive=False, elem_classes="output", show_label=False)
+            gr.Markdown("## Live Task Log")
+            task_log = gr.Textbox(lines=10, interactive=False, elem_classes="logs", show_label=False)
+            gr.Markdown("## Task Decomposition Graph")
+            task_graph = gr.JSON(label="")
             
     btn_preset_1.click(
         lambda: "Summarise the attached document and extract all key points and action items", 
@@ -109,12 +201,13 @@ with gr.Blocks(theme=gr.themes.Soft(), title="PHAROS — Post-market Health And 
         lambda: "Analyse the attached data and send an email summary to the team", 
         outputs=goal_input
     )
-    
+
     submit_btn.click(
         fn=run_agent,
         inputs=[goal_input, file_upload],
         outputs=[agent_output, task_log, task_graph, pdf_download]
     )
+
 
 if __name__ == "__main__":
     import os

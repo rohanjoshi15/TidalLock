@@ -12,7 +12,7 @@ import sqlite3
 import re
 import os
 
-from config import AGENTS, AGENT_API_KEY, LLM_PLANNER, MAX_TOKENS_PLANNER, AUDIT_DB_PATH
+from config import AGENTS, AGENT_API_KEY, LLM_PLANNER, MAX_TOKENS_PLANNER, AUDIT_DB_PATH, SIMPLE_QUERY_WORD_LIMIT
 from agents.base_agent import create_agent_app, Message, TaskResponse, TaskStatus, Artifact
 from agents.llm_loop import call_llm_simple
 
@@ -56,7 +56,35 @@ def log_audit(task_id: str, agent: str, goal: str, status: str, tokens_in: int, 
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)''', 
         (task_id, agent, goal, status, tokens_in, tokens_out, cost_rs, elapsed_s))
     conn.commit()
+    conn.commit()
     conn.close()
+
+def append_log(task_store: dict, task_id: str, msg: str):
+    print(msg)
+    if "log" not in task_store[task_id]:
+        task_store[task_id]["log"] = []
+    task_store[task_id]["log"].append(msg)
+
+def is_simple_query(user_text: str, payload: dict, word_limit: int) -> bool:
+    """Identify if a query is simple enough to bypass full task decomposition."""
+    if payload:
+        return False
+        
+    words = user_text.split()
+    if len(words) > word_limit:
+        return False
+        
+    complex_keywords = {
+        "analyze", "scan", "compare", "generate", "report", 
+        "summarize", "research", "query", "database", "write",
+        "email", "send"
+    }
+    
+    user_text_lower = user_text.lower()
+    if any(kw in user_text_lower for kw in complex_keywords):
+        return False
+        
+    return True
 
 async def _delegate_task(agent_name: str, description: str, payload: dict) -> dict:
     """POST to worker agent via A2A. Poll until terminal state. Return artifact dict."""
@@ -103,9 +131,39 @@ async def run_planner_agent(task_id: str, message: Message, task_store: dict) ->
         user_text = next((p.text for p in message.parts if p.type == "text"), "")
         payload = next((p.data for p in message.parts if p.type == "data" and p.data), {})
 
+        # --- Fast-Path Routing ---
+        if is_simple_query(user_text, payload, SIMPLE_QUERY_WORD_LIMIT):
+            append_log(task_store, task_id, f"[ROUTER] Fast-path triggered for simple query: '{user_text}'")
+            append_log(task_store, task_id, f"[LLM] Calling {LLM_PLANNER} (Simple Request) - System Prompt Length: ~140")
+            fast_start = datetime.utcnow()
+            text_out, intok, outtok = await call_llm_simple(
+                system_prompt="You are a helpful assistant. Answer the user's question directly and concisely. Do NOT use markdown codeblock unless specifically requested.",
+                user_message=user_text,
+                model=LLM_PLANNER,
+                max_tokens=MAX_TOKENS_PLANNER,
+                require_json=False
+            )
+            elapsed_fast = (datetime.utcnow() - fast_start).total_seconds()
+            append_log(task_store, task_id, f"[LLM] {LLM_PLANNER} Response received ({outtok} tokens)")
+            append_log(task_store, task_id, f"[ROUTER] Fast-path completed in {elapsed_fast:.2f}s")
+            
+            task_store[task_id].update({
+                "status": {"state": "completed", "timestamp": datetime.utcnow().isoformat()},
+                "artifacts": [{"name": "fast_path_answer", "parts": [{"type": "text", "text": text_out}], "index": 0}]
+            })
+            log_audit(task_id, "planner-fastpath", user_text, "completed", intok, outtok, 0.0, elapsed_fast)
+            return
+
+        append_log(task_store, task_id, f"[ROUTER] Full workflow triggered for query: '{user_text}'")
+        # Log false positives (queries that might have been simple but were routed to full workflow)
+        if not payload and len(user_text.split()) <= SIMPLE_QUERY_WORD_LIMIT * 2:
+            append_log(task_store, task_id, f"[ROUTER LOG] Potential false positive (routed to full workflow): '{user_text}'")
+        # -------------------------
+
         with open("prompts/task_decomposition.txt", "r") as f:
             decomp_prompt = f.read()
 
+        append_log(task_store, task_id, f"[LLM] Context decomposition via {LLM_PLANNER}...")
         text_out, decomp_tokens_in, decomp_tokens_out = await call_llm_simple(
             system_prompt=decomp_prompt,
             user_message=f"Goal: {user_text}\nPayload: {json.dumps(payload)}",
@@ -113,6 +171,7 @@ async def run_planner_agent(task_id: str, message: Message, task_store: dict) ->
             max_tokens=MAX_TOKENS_PLANNER,
             require_json=True
         )
+        append_log(task_store, task_id, f"[LLM] Decomposition plan received ({decomp_tokens_out} tokens).")
         
         try:
             task_graph = json.loads(clean_json(text_out))
@@ -129,6 +188,8 @@ async def run_planner_agent(task_id: str, message: Message, task_store: dict) ->
             task_graph = json.loads(clean_json(text_out2))
 
         subtasks = task_graph.get("subtasks", [])
+        if subtasks:
+            append_log(task_store, task_id, f"[PLANNER] Goal decomposed into {len(subtasks)} task(s). Starting execution.")
         
         results = {}
         completed_tasks = set()
@@ -188,6 +249,7 @@ async def run_planner_agent(task_id: str, message: Message, task_store: dict) ->
                 results[tid] = res
                 completed_tasks.add(tid)
                 pending_tasks.remove(tid)
+                append_log(task_store, task_id, f"[PLANNER] Subtask '{tid}' finished.")
 
         with open("prompts/synthesis.txt", "r") as f:
             synth_prompt = f.read()
@@ -205,12 +267,14 @@ async def run_planner_agent(task_id: str, message: Message, task_store: dict) ->
                 context += str(t_res) + "\n"
             context += "\n"
 
+        append_log(task_store, task_id, f"[LLM] Starting final synthesis via {LLM_PLANNER}...")
         final_text, synth_tokens_in, synth_tokens_out = await call_llm_simple(
             system_prompt=synth_prompt,
             user_message=context,
             model=LLM_PLANNER,
             max_tokens=MAX_TOKENS_PLANNER
         )
+        append_log(task_store, task_id, f"[LLM] Synthesis complete ({synth_tokens_out} tokens).")
 
         tot_in = decomp_tokens_in + synth_tokens_in
         tot_out = decomp_tokens_out + synth_tokens_out
