@@ -70,6 +70,15 @@ async def list_tools() -> list[types.Tool]:
                 "properties": {"filename": {"type": "string"}},
                 "required": []
             }
+        ),
+        types.Tool(
+            name="read_page",
+            description="Extracts all visible text from the current page.",
+            inputSchema={
+                "type": "object",
+                "properties": {},
+                "required": []
+            }
         )
     ]
 
@@ -97,6 +106,10 @@ async def call_tool(name: str, arguments: dict) -> list[types.TextContent]:
             path = f"sample_files/{filename}"
             await page.screenshot(path=path)
             res = {"status": f"[[SUCCESS]]: Screenshot saved to {path}"}
+        elif name == "read_page":
+            body_text = await page.evaluate("() => document.body.innerText")
+            # Truncate to save token context
+            res = {"status": f"[[SUCCESS]]: Read page", "content": body_text[:8000]}
         else:
             res = {"error": f"Unknown tool: {name}"}
     except Exception as e:

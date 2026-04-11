@@ -9,7 +9,7 @@ from config import AGENT_API_KEY, AGENTS
 
 async def run_agent(goal: str, file_path: str):
     if not goal.strip():
-        yield "Final Output: Error", "Error: Goal cannot be empty.", "{}"
+        yield "Final Output: Error", "Error: Goal cannot be empty.", "{}", None
         return
 
     parts = [{"type": "text", "text": goal}]
@@ -39,10 +39,10 @@ async def run_agent(goal: str, file_path: str):
             resp.raise_for_status()
             task_id = resp.json()["id"]
     except Exception as e:
-        yield "Final Output: Error", log_msg(f"Failed to submit task to Planner: {str(e)}"), "{}"
+        yield "Final Output: Error", log_msg(f"Failed to submit task to Planner: {str(e)}"), "{}", None
         return
 
-    yield "Wait...", log_msg(f"Task {task_id} submitted to Planner. Polling for updates..."), "{}"
+    yield "Wait...", log_msg(f"Task {task_id} submitted to Planner. Polling for updates..."), "{}", None
 
     while True:
         try:
@@ -56,29 +56,34 @@ async def run_agent(goal: str, file_path: str):
                 
                 if state == "completed":
                     final_text = artifacts[0]["parts"][0]["text"] if artifacts else "No text returned."
-                    yield final_text, log_msg(f"Task completed successfully."), json.dumps(data, indent=2)
+                    import re
+                    paths = re.findall(r'[a-zA-Z0-9_\-\./\\]+\.(?:pdf|docx|xlsx|xls|csv)', final_text)
+                    download_files = [p for p in set(paths) if __import__('os').path.exists(p)]
+                    if not download_files: download_files = None
+                    yield final_text, log_msg(f"Task completed successfully."), json.dumps(data, indent=2), download_files
                     break
                 elif state == "failed":
                     err = data["status"].get("message", "Unknown error")
-                    yield f"Task Failed:\n{err}", log_msg(f"Task failed: {err}"), json.dumps(data, indent=2)
+                    yield f"Task Failed:\n{err}", log_msg(f"Task failed: {err}"), json.dumps(data, indent=2), None
                     break
                 else:
                     msg = data["status"].get("message", "Working...")
-                    yield f"Processing... State: {state}", log_msg(f"State: {state} - {msg}"), json.dumps(data, indent=2)
+                    yield f"Processing... State: {state}", log_msg(f"State: {state} - {msg}"), json.dumps(data, indent=2), None
                     
         except Exception as e:
-            yield "Polling Error", log_msg(f"Error fetching status: {str(e)}"), "{}"
+            yield "Polling Error", log_msg(f"Error fetching status: {str(e)}"), "{}", None
             
         await asyncio.sleep(0.5)
 
-with gr.Blocks(theme=gr.themes.Soft(), title="UC3 — Universal Multi-Agent System") as demo:
-    gr.Markdown("# UC3 — Universal Multi-Agent System")
-    gr.Markdown("Submit a goal in plain English, and the Planner agent will decompose it and orchestrate the worker agents.")
+with gr.Blocks(theme=gr.themes.Soft(), title="PHAROS — Post-market Health And Regulatory Oversight System") as demo:
+    gr.Markdown("# PHAROS — Post-market Health And Regulatory Oversight System")
+    gr.Markdown("Submit a regulatory query, or upload a radiology report for AI diagnostic context.")
     
     with gr.Row():
         with gr.Column(scale=2):
-            goal_input = gr.Textbox(label="Enter your goal", lines=3)
-            file_upload = gr.File(label="Attach a file (optional)", type="filepath")
+            goal_input = gr.Textbox(label="Natural Language Query", lines=3, placeholder="e.g. give me a safety report on Philips patient monitors")
+            file_upload = gr.File(label="Upload Radiology PDF (Mode B)", type="filepath")
+            pdf_download = gr.File(label="Download Generated Reports")
             
             with gr.Row():
                 btn_preset_1 = gr.Button("Analyse document")
@@ -108,7 +113,7 @@ with gr.Blocks(theme=gr.themes.Soft(), title="UC3 — Universal Multi-Agent Syst
     submit_btn.click(
         fn=run_agent,
         inputs=[goal_input, file_upload],
-        outputs=[agent_output, task_log, task_graph]
+        outputs=[agent_output, task_log, task_graph, pdf_download]
     )
 
 if __name__ == "__main__":

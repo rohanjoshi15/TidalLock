@@ -14,7 +14,7 @@ from mcp.client.stdio import stdio_client, StdioServerParameters
 import os
 import re
 
-from config import USE_OLLAMA, OLLAMA_BASE_URL, LLM_WORKER, LLM_PLANNER
+from config import USE_OPENROUTER, OPENROUTER_BASE_URL, LLM_WORKER, LLM_PLANNER
 
 def extract_tool_calls_from_text(text: str) -> List[Dict[str, Any]]:
     """ Fallback parser for LLMs that output JSON tool calls in text blocks. """
@@ -42,13 +42,27 @@ def extract_tool_calls_from_text(text: str) -> List[Dict[str, Any]]:
     for block in fence_blocks:
         cleaned = clean_json(block)
         try:
-            # Find the actual JSON structure within the block
-            start_idx = cleaned.find('{')
-            end_idx = cleaned.rfind('}')
-            if start_idx != -1 and end_idx != -1:
-                json_candidate = cleaned[start_idx:end_idx+1]
-                data = json.loads(json_candidate)
-                
+            # First try parsing the entire block as a list directly
+            data_objs = []
+            try:
+                candidate = json.loads(cleaned)
+                if isinstance(candidate, list):
+                    data_objs = candidate
+                elif isinstance(candidate, dict):
+                    data_objs = [candidate]
+            except json.JSONDecodeError:
+                # If that fails, try to aggressively find a single dict
+                start_idx = cleaned.find('{')
+                end_idx = cleaned.rfind('}')
+                if start_idx != -1 and end_idx != -1:
+                    try:
+                        data_objs = [json.loads(cleaned[start_idx:end_idx+1])]
+                    except json.JSONDecodeError:
+                        pass
+                        
+            for data in data_objs:
+                if not isinstance(data, dict):
+                    continue
                 # Normalize to OpenAI-like tool call structure
                 name = data.get("function") or data.get("name")
                 args = data.get("arguments")
@@ -76,9 +90,9 @@ def extract_tool_calls_from_text(text: str) -> List[Dict[str, Any]]:
 async def call_llm_simple(system_prompt: str, user_message: str, model: str, max_tokens: int, require_json: bool = False) -> Tuple[str, int, int]:
     """Simple Claude call with no tools. Used by Planner for decomposition and synthesis."""
     print(f"[LLM] Calling {model} (Simple) - System Prompt Length: {len(system_prompt)}")
-    if USE_OLLAMA:
+    if USE_OPENROUTER:
         from openai import AsyncOpenAI
-        client = AsyncOpenAI(base_url=f"{OLLAMA_BASE_URL}/v1", api_key="ollama")
+        client = AsyncOpenAI(base_url=OPENROUTER_BASE_URL, api_key=os.getenv("OPENROUTER_API_KEY", "dummy"))
         kwargs = {
             "model": model,
             "messages": [
@@ -120,7 +134,7 @@ async def run_llm_with_mcp_openai(
         model = LLM_WORKER
         
     print(f"[MCP-LLM] Starting Loop with {model} and server {mcp_server_path}")
-    client = AsyncOpenAI(base_url=f"{OLLAMA_BASE_URL}/v1", api_key="ollama")
+    client = AsyncOpenAI(base_url=OPENROUTER_BASE_URL, api_key=os.getenv("OPENROUTER_API_KEY", "dummy"))
     
     # Use sys.executable to ensure we use the same virtual environment
     server_params = StdioServerParameters(command=sys.executable, args=[mcp_server_path])
@@ -152,9 +166,9 @@ async def run_llm_with_mcp_openai(
                 if openai_tools:
                     tool_names = ", ".join([t["function"]["name"] for t in openai_tools])
                     system_prompt += (
-                        f"\n\nCRITICAL: You MUST use the tools: {tool_names}.\n"
-                        "DO NOT WRITE ANY NARRATIVE TEXT. DO NOT EXPLAIN YOUR STEPS.\n"
-                        "OUTPUT ONLY THE JSON DICTIONARY FOR THE TOOL CALL."
+                        f"\n\nCRITICAL: You have access to the following tools: {tool_names}.\n"
+                        "To gather necessary information, output a single JSON dictionary or use the native tool calling feature.\n"
+                        "Once you obtain the required result from the tool, STOP calling tools and directly output your final plain-text response."
                     )
 
                 messages = [
@@ -167,16 +181,18 @@ async def run_llm_with_mcp_openai(
                     iterations += 1
                     print(f"[MCP-LLM] Iteration {iterations}...")
                     
-                    # FACT CHECKING REMINDER: Ensure the model trusts tool results
-                    messages.append({
-                        "role": "user",
-                        "content": "IMPORTANT: Always trust the results provided by your tools. If a tool reports [[SUCCESS]], do not apologize or invent failures. Stick strictly to the evidence provided in the tool results."
-                    })
+                    # Dynamic reminder for the iteration, not appended permanently.
+                    prompt_messages = list(messages)
+                    if iterations > 1:
+                        prompt_messages.append({
+                            "role": "user",
+                            "content": "Review the tool results above. If you have the data you need or if the tool was successful, do NOT call any more tools. Output your final text summary."
+                        })
 
                     kwargs = {
                         "model": model,
                         "max_tokens": max_tokens,
-                        "messages": messages
+                        "messages": prompt_messages
                     }
                     if openai_tools:
                         kwargs["tools"] = openai_tools
@@ -248,7 +264,7 @@ async def run_llm_with_mcp(
     """
     Runs the full Claude agentic loop with MCP tool access.
     """
-    if USE_OLLAMA:
+    if USE_OPENROUTER:
         return await run_llm_with_mcp_openai(system_prompt, user_message, mcp_server_path, model, max_tokens, max_iterations)
 
     if not model:

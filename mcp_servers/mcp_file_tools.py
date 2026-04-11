@@ -137,7 +137,10 @@ def _read_excel(path: str, sheet: str = None) -> dict:
         headers = [str(x) if x is not None else "" for x in rows[0]]
         data_rows = []
         for r in rows[1:]:
-            row_dict = {headers[i]: r[i] for i in range(len(headers)) if i < len(r)}
+            row_dict = {
+                headers[i]: (r[i] if isinstance(r[i], (int, float, bool, type(None))) else str(r[i])) 
+                for i in range(len(headers)) if i < len(r)
+            }
             data_rows.append(row_dict)
             
         return {"headers": headers, "rows": data_rows, "row_count": len(data_rows), "sheet_name": ws.title}

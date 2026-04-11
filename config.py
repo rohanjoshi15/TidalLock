@@ -3,17 +3,17 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-LLM_PLANNER = os.getenv("LLM_PLANNER", "claude-sonnet-4-6")
-LLM_WORKER  = os.getenv("LLM_WORKER",  "claude-haiku-4-5-20251001")
-USE_OLLAMA  = os.getenv("USE_OLLAMA", "false").lower() == "true"
-OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
+LLM_PLANNER = os.getenv("LLM_PLANNER", "meta-llama/llama-3.3-70b-instruct")
+LLM_WORKER  = os.getenv("LLM_WORKER",  "meta-llama/llama-3.3-70b-instruct")
+USE_OPENROUTER = os.getenv("USE_OPENROUTER", "true").lower() == "true"
+OPENROUTER_BASE_URL = os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
 REDIS_URL   = os.getenv("REDIS_URL", "redis://localhost:6379/0")
 AGENT_API_KEY = os.getenv("AGENT_API_KEY", "dev-secret-change-in-production")
 AUDIT_DB_PATH = os.getenv("AUDIT_DB_PATH", "db/audit.db")
 CHROMA_PATH   = os.getenv("CHROMA_PATH",   "db/memory")
 UI_PORT = int(os.getenv("UI_PORT", "7860"))
 MAX_TOKENS_PLANNER = 4096
-MAX_TOKENS_WORKER  = 2048
+MAX_TOKENS_WORKER  = 4096
 
 AGENTS = {
     "planner": os.getenv("PLANNER_URL", "http://localhost:8001"),
