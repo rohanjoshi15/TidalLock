@@ -17,31 +17,31 @@ cleanup() {
 trap cleanup SIGINT SIGTERM
 
 echo "Starting Planner Agent..."
-uvicorn agents.planner_agent:app --host 0.0.0.0 --port 8001 &
+uvicorn agents.core.planner.planner_agent:app --host 0.0.0.0 --port 8001 &
 
 echo "Starting Document Agent..."
-uvicorn agents.document_agent:app --host 0.0.0.0 --port 8002 &
+uvicorn agents.core.document.document_agent:app --host 0.0.0.0 --port 8002 &
 
 echo "Starting Research Agent..."
-uvicorn agents.research_agent:app --host 0.0.0.0 --port 8003 &
+uvicorn agents.core.research.research_agent:app --host 0.0.0.0 --port 8003 &
 
 echo "Starting Comms Agent..."
-uvicorn agents.comms_agent:app --host 0.0.0.0 --port 8004 &
+uvicorn agents.core.comms.comms_agent:app --host 0.0.0.0 --port 8004 &
 
 echo "Starting Data Agent..."
-uvicorn agents.data_agent:app --host 0.0.0.0 --port 8005 &
+uvicorn agents.core.data.data_agent:app --host 0.0.0.0 --port 8005 &
 
 echo "Starting Memory Agent..."
-uvicorn agents.memory_agent:app --host 0.0.0.0 --port 8006 &
+uvicorn agents.core.memory.memory_agent:app --host 0.0.0.0 --port 8006 &
 
 echo "Starting Browser Agent..."
-uvicorn agents.browser_agent:app --host 0.0.0.0 --port 8007 &
+uvicorn agents.core.browser.browser_agent:app --host 0.0.0.0 --port 8007 &
 
 echo "Starting Scheduler Agent..."
-uvicorn agents.scheduler_agent:app --host 0.0.0.0 --port 8008 &
+uvicorn agents.core.scheduler.scheduler_agent:app --host 0.0.0.0 --port 8008 &
 
 echo "Starting IntelliVue Agent..."
-uvicorn agents.intellivue_agent:app --host 0.0.0.0 --port 8009 &
+uvicorn agents.medical.intellivue_agent.intellivue_agent:app --host 0.0.0.0 --port 8009 &
 
 echo "Waiting for agents to start..."
 sleep 3

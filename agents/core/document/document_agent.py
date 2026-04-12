@@ -7,8 +7,8 @@ import os
 from datetime import datetime
 import json
 from config import MCP_SERVERS, LLM_WORKER, MAX_TOKENS_WORKER
-from agents.base_agent import create_agent_app, Message
-from agents.llm_loop import run_llm_with_mcp
+from agents.utils.base_agent import create_agent_app, Message
+from agents.utils.llm_loop import run_llm_with_mcp
 
 AGENT_CARD = {
     "name": "Document Agent",
@@ -19,7 +19,7 @@ AGENT_CARD = {
     "skills": [{"id": "doc", "name": "Document Analysis", "description": "Read and process documents"}]
 }
 
-async def run_document_agent(task_id: str, message: Message, task_store: dict) -> None:
+async def run_document(task_id: str, message: Message, task_store: dict) -> None:
     task_store[task_id]["status"] = {"state": "working", "timestamp": datetime.utcnow().isoformat()}
     try:
         user_text = next((p.text for p in message.parts if p.type == "text"), "")
@@ -61,7 +61,7 @@ async def run_document_agent(task_id: str, message: Message, task_store: dict) -
                 "Your sole objective is to output the final requested summary or data extraction. Do NOT write scripts or code to send emails.\n\n"
                 f"--- DOCUMENT CONTENT ---\n{extracted_text}\n--- END DOCUMENT ---\n"
             )
-            from agents.llm_loop import call_llm_simple
+            from agents.utils.llm_loop import call_llm_simple
             result, tokens_in, tokens_out = await call_llm_simple(
                 system_prompt=system_prompt,
                 user_message=f"Extract this: {user_text}",
@@ -101,4 +101,4 @@ async def run_document_agent(task_id: str, message: Message, task_store: dict) -
             "timestamp": datetime.utcnow().isoformat()
         }
 
-app = create_agent_app(run_document_agent, AGENT_CARD)
+app = create_agent_app(run_document, AGENT_CARD)

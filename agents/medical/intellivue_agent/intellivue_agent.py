@@ -8,7 +8,7 @@ import os
 from datetime import datetime
 import re
 
-from agents.base_agent import create_agent_app, Message
+from agents.utils.base_agent import create_agent_app, Message
 
 AGENT_CARD = {
     "name": "IntelliVue Agent",
@@ -195,7 +195,7 @@ def parse_gateway_json(data):
     return vitals
 
 
-async def run_intellivue_agent(task_id: str, message: Message, task_store: dict) -> None:
+async def run_intellivue(task_id: str, message: Message, task_store: dict) -> None:
     start_time = datetime.utcnow()
     task_store[task_id]["status"] = {"state": "working", "timestamp": start_time.isoformat()}
     
@@ -283,7 +283,7 @@ async def run_intellivue_agent(task_id: str, message: Message, task_store: dict)
             "timestamp": datetime.utcnow().isoformat()
         }
 
-app = create_agent_app(run_intellivue_agent, AGENT_CARD)
+app = create_agent_app(run_intellivue, AGENT_CARD)
 
 if __name__ == "__main__":
     import uvicorn

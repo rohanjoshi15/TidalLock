@@ -34,43 +34,43 @@ services:
     <<: *agent-common
     ports:
       - "8001:8001"
-    command: ["uvicorn", "agents.planner_agent:app", "--host", "0.0.0.0", "--port", "8001"]
+    command: ["uvicorn", "agents.core.planner.planner_agent:app", "--host", "0.0.0.0", "--port", "8001"]
 
   document:
     <<: *agent-common
     ports:
       - "8002:8002"
-    command: ["uvicorn", "agents.document_agent:app", "--host", "0.0.0.0", "--port", "8002"]
+    command: ["uvicorn", "agents.core.document.document_agent:app", "--host", "0.0.0.0", "--port", "8002"]
 
   research:
     <<: *agent-common
     ports:
       - "8003:8003"
-    command: ["uvicorn", "agents.research_agent:app", "--host", "0.0.0.0", "--port", "8003"]
+    command: ["uvicorn", "agents.core.research.research_agent:app", "--host", "0.0.0.0", "--port", "8003"]
 
   comms:
     <<: *agent-common
     ports:
       - "8004:8004"
-    command: ["uvicorn", "agents.comms_agent:app", "--host", "0.0.0.0", "--port", "8004"]
+    command: ["uvicorn", "agents.core.comms.comms_agent:app", "--host", "0.0.0.0", "--port", "8004"]
 
   data:
     <<: *agent-common
     ports:
       - "8005:8005"
-    command: ["uvicorn", "agents.data_agent:app", "--host", "0.0.0.0", "--port", "8005"]
+    command: ["uvicorn", "agents.core.data.data_agent:app", "--host", "0.0.0.0", "--port", "8005"]
 
   memory:
     <<: *agent-common
     ports:
       - "8006:8006"
-    command: ["uvicorn", "agents.memory_agent:app", "--host", "0.0.0.0", "--port", "8006"]
+    command: ["uvicorn", "agents.core.memory.memory_agent:app", "--host", "0.0.0.0", "--port", "8006"]
 
   intellivue:
     <<: *agent-common
     ports:
       - "8009:8009"
-    command: ["uvicorn", "agents.intellivue_agent:app", "--host", "0.0.0.0", "--port", "8009"]
+    command: ["uvicorn", "agents.medical.intellivue_agent.intellivue_agent:app", "--host", "0.0.0.0", "--port", "8009"]
 
   ui:
     <<: *agent-common

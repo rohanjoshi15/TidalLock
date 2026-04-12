@@ -5,8 +5,8 @@ Worker: email/Slack/SMS tasks.
 from datetime import datetime
 import json
 from config import MCP_SERVERS, LLM_WORKER, MAX_TOKENS_WORKER
-from agents.base_agent import create_agent_app, Message
-from agents.llm_loop import run_llm_with_mcp
+from agents.utils.base_agent import create_agent_app, Message
+from agents.utils.llm_loop import run_llm_with_mcp
 
 AGENT_CARD = {
     "name": "Comms Agent",
@@ -17,7 +17,7 @@ AGENT_CARD = {
     "skills": [{"id": "comms", "name": "Communications", "description": "Compose and send emails, Slack, SMS messages, post to Telegram, and manage Google Calendar events"}]
 }
 
-async def run_comms_agent(task_id: str, message: Message, task_store: dict) -> None:
+async def run_comms(task_id: str, message: Message, task_store: dict) -> None:
     task_store[task_id]["status"] = {"state": "working", "timestamp": datetime.utcnow().isoformat()}
     try:
         user_text = next((p.text for p in message.parts if p.type == "text"), "")
@@ -62,4 +62,4 @@ async def run_comms_agent(task_id: str, message: Message, task_store: dict) -> N
             "timestamp": datetime.utcnow().isoformat()
         }
 
-app = create_agent_app(run_comms_agent, AGENT_CARD)
+app = create_agent_app(run_comms, AGENT_CARD)

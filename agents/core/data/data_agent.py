@@ -5,8 +5,8 @@ Worker: SQL/pandas/analysis tasks.
 from datetime import datetime
 import json
 from config import MCP_SERVERS, LLM_WORKER, MAX_TOKENS_WORKER
-from agents.base_agent import create_agent_app, Message
-from agents.llm_loop import run_llm_with_mcp
+from agents.utils.base_agent import create_agent_app, Message
+from agents.utils.llm_loop import run_llm_with_mcp
 
 AGENT_CARD = {
     "name": "Data Agent",
@@ -17,7 +17,7 @@ AGENT_CARD = {
     "skills": [{"id": "data", "name": "Data Analysis", "description": "SQL, Python data analysis, charting"}]
 }
 
-async def run_data_agent(task_id: str, message: Message, task_store: dict) -> None:
+async def run_data(task_id: str, message: Message, task_store: dict) -> None:
     task_store[task_id]["status"] = {"state": "working", "timestamp": datetime.utcnow().isoformat()}
     try:
         user_text = next((p.text for p in message.parts if p.type == "text"), "")
@@ -66,4 +66,4 @@ async def run_data_agent(task_id: str, message: Message, task_store: dict) -> No
             "timestamp": datetime.utcnow().isoformat()
         }
 
-app = create_agent_app(run_data_agent, AGENT_CARD)
+app = create_agent_app(run_data, AGENT_CARD)

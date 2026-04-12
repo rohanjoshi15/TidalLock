@@ -5,8 +5,8 @@ Worker: web research tasks.
 from datetime import datetime
 import json
 from config import MCP_SERVERS, LLM_WORKER, MAX_TOKENS_WORKER
-from agents.base_agent import create_agent_app, Message
-from agents.llm_loop import run_llm_with_mcp
+from agents.utils.base_agent import create_agent_app, Message
+from agents.utils.llm_loop import run_llm_with_mcp
 
 AGENT_CARD = {
     "name": "Research Agent",
@@ -17,7 +17,7 @@ AGENT_CARD = {
     "skills": [{"id": "web", "name": "Web Research", "description": "Search, scrape, and synthesise web info"}]
 }
 
-async def run_research_agent(task_id: str, message: Message, task_store: dict) -> None:
+async def run_research(task_id: str, message: Message, task_store: dict) -> None:
     print(f"[Research] Task {task_id} received: {message.parts[0].text if message.parts else 'No text'}")
     task_store[task_id]["status"] = {"state": "working", "timestamp": datetime.utcnow().isoformat()}
     try:
@@ -73,4 +73,4 @@ async def run_research_agent(task_id: str, message: Message, task_store: dict) -
             "timestamp": datetime.utcnow().isoformat()
         }
 
-app = create_agent_app(run_research_agent, AGENT_CARD)
+app = create_agent_app(run_research, AGENT_CARD)

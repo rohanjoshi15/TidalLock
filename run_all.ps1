@@ -13,14 +13,14 @@ try {
 .\venv\Scripts\Activate.ps1
 
 $agents = @(
-    @{name="Planner"; cmd="uvicorn agents.planner_agent:app --host 0.0.0.0 --port 8001"},
-    @{name="Document"; cmd="uvicorn agents.document_agent:app --host 0.0.0.0 --port 8002"},
-    @{name="Research"; cmd="uvicorn agents.research_agent:app --host 0.0.0.0 --port 8003"},
-    @{name="Comms"; cmd="uvicorn agents.comms_agent:app --host 0.0.0.0 --port 8004"},
-    @{name="Data"; cmd="uvicorn agents.data_agent:app --host 0.0.0.0 --port 8005"},
-    @{name="Memory"; cmd="uvicorn agents.memory_agent:app --host 0.0.0.0 --port 8006"},
-    @{name="Browser"; cmd="uvicorn agents.browser_agent:app --host 0.0.0.0 --port 8007"},
-    @{name="Scheduler"; cmd="uvicorn agents.scheduler_agent:app --host 0.0.0.0 --port 8008"}
+    @{name="Planner"; cmd="uvicorn agents.core.planner.planner_agent:app --host 0.0.0.0 --port 8001"},
+    @{name="Document"; cmd="uvicorn agents.core.document.document_agent:app --host 0.0.0.0 --port 8002"},
+    @{name="Research"; cmd="uvicorn agents.core.research.research_agent:app --host 0.0.0.0 --port 8003"},
+    @{name="Comms"; cmd="uvicorn agents.core.comms.comms_agent:app --host 0.0.0.0 --port 8004"},
+    @{name="Data"; cmd="uvicorn agents.core.data.data_agent:app --host 0.0.0.0 --port 8005"},
+    @{name="Memory"; cmd="uvicorn agents.core.memory.memory_agent:app --host 0.0.0.0 --port 8006"},
+    @{name="Browser"; cmd="uvicorn agents.core.browser.browser_agent:app --host 0.0.0.0 --port 8007"},
+    @{name="Scheduler"; cmd="uvicorn agents.core.scheduler.scheduler_agent:app --host 0.0.0.0 --port 8008"}
 )
 
 foreach ($agent in $agents) {

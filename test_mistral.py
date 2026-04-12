@@ -1,5 +1,5 @@
 import asyncio
-from agents.llm_loop import run_llm_with_mcp_openai
+from agents.utils.llm_loop import run_llm_with_mcp_openai
 import os
 
 async def main():

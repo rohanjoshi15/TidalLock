@@ -13,8 +13,8 @@ import re
 import os
 
 from config import AGENTS, AGENT_API_KEY, LLM_PLANNER, MAX_TOKENS_PLANNER, AUDIT_DB_PATH, SIMPLE_QUERY_WORD_LIMIT
-from agents.base_agent import create_agent_app, Message, TaskResponse, TaskStatus, Artifact
-from agents.llm_loop import call_llm_simple
+from agents.utils.base_agent import create_agent_app, Message, TaskResponse, TaskStatus, Artifact
+from agents.utils.llm_loop import call_llm_simple
 
 AGENT_CARD = {
   "name": "Planner Agent",
@@ -124,7 +124,7 @@ async def _delegate_task(agent_name: str, description: str, payload: dict) -> di
                 return {"error": data["status"].get("message", "worker failed")}
             await asyncio.sleep(0.5)
 
-async def run_planner_agent(task_id: str, message: Message, task_store: dict) -> None:
+async def run_planner(task_id: str, message: Message, task_store: dict) -> None:
     start_time = datetime.utcnow()
     task_store[task_id]["status"] = {"state": "working", "timestamp": start_time.isoformat()}
     try:
@@ -296,4 +296,4 @@ async def run_planner_agent(task_id: str, message: Message, task_store: dict) ->
         elapsed = (datetime.utcnow() - start_time).total_seconds()
         log_audit(task_id, "planner", str(e), "failed", 0, 0, 0.0, elapsed)
 
-app = create_agent_app(run_planner_agent, AGENT_CARD)
+app = create_agent_app(run_planner, AGENT_CARD)
