@@ -20,7 +20,9 @@ $agents = @(
     @{name="Data"; cmd="uvicorn agents.core.data.data_agent:app --host 0.0.0.0 --port 8005"},
     @{name="Memory"; cmd="uvicorn agents.core.memory.memory_agent:app --host 0.0.0.0 --port 8006"},
     @{name="Browser"; cmd="uvicorn agents.core.browser.browser_agent:app --host 0.0.0.0 --port 8007"},
-    @{name="Scheduler"; cmd="uvicorn agents.core.scheduler.scheduler_agent:app --host 0.0.0.0 --port 8008"}
+    @{name="Scheduler"; cmd="uvicorn agents.core.scheduler.scheduler_agent:app --host 0.0.0.0 --port 8008"},
+    @{name="Monitoring"; cmd="uvicorn agents.medical.monitoring_agent.monitoring_agent:app --host 0.0.0.0 --port 8010"},
+    @{name="IntelliVue Pipeline"; cmd="python -m agents.medical.intellivue_pipeline.poller"}
 )
 
 foreach ($agent in $agents) {

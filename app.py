@@ -5,7 +5,41 @@ import asyncio
 import json
 import httpx
 import gradio as gr
+import redis
+import os
 from config import AGENT_API_KEY, AGENTS
+
+try:
+    redis_client = redis.Redis.from_url(os.getenv("REDIS_URL", "redis://localhost:6379/0"), decode_responses=True)
+    # Always reset to disconnected on server boot to sync with UI defaults
+    redis_client.set("INTELLIVUE_CONNECTED", "False")
+except Exception:
+    redis_client = None
+
+def toggle_intellivue(connect: bool):
+    if redis_client:
+        if connect:
+            redis_client.delete("INTELLIVUE_LOGS")
+            redis_client.lpush("INTELLIVUE_LOGS", "🔗 Live connection established. Awaiting next 30s telemetry batch...")
+        redis_client.set("INTELLIVUE_CONNECTED", "True" if connect else "False")
+    status = "🟢 Connected - Polling active" if connect else "🔴 Disconnected - Polling paused"
+    return status, gr.update(interactive=not connect), gr.update(interactive=connect)
+
+def fetch_intellivue_logs():
+    if not redis_client:
+        return ""
+    state = redis_client.get("INTELLIVUE_CONNECTED")
+    if state != "True":
+        return "[Monitoring Paused]"
+    try:
+        logs = redis_client.lrange("INTELLIVUE_LOGS", 0, 19)
+        if not logs:
+            return "Waiting for telemetry..."
+        return "\n".join(logs)
+    except Exception:
+        return "Error fetching from Redis"
+
+
 
 
 async def run_agent(goal: str, file_path: str):
@@ -76,10 +110,7 @@ async def run_agent(goal: str, file_path: str):
             
         await asyncio.sleep(0.5)
 
-with gr.Blocks(
-    theme=gr.themes.Soft(),
-    title="TideLock",
-    css="""
+CSS = """
 /* 🌌 Background */
 body {
     background: linear-gradient(135deg, #020617, #0f172a, #1e293b);
@@ -157,7 +188,9 @@ body {
     font-family: monospace;
 }
 """
-) as demo:
+
+with gr.Blocks(title="TideLock") as demo:
+
 
     # 🌊 HERO
     gr.Markdown("""
@@ -180,6 +213,20 @@ body {
             btn_preset_3 = gr.Button("Send report")
             
         submit_btn = gr.Button("Submit Task", variant="primary")
+        
+    # 🏥 INTELLIVUE CONTROL SECTION
+    with gr.Column(elem_classes="section input-card"):
+        gr.Markdown("## 🏥 IntelliVue Patient Monitor")
+        gr.Markdown("Toggle the real-time polling pipeline. Leave disconnected to save DB space when not querying live data.")
+        
+        status_text = gr.Markdown("🔴 Disconnected - Polling paused")
+        with gr.Row():
+            btn_connect = gr.Button("🔗 Connect Monitor", variant="primary")
+            btn_disconnect = gr.Button("🛑 Disconnect Monitor", variant="stop", interactive=False)
+            
+        gr.Markdown("### Live Telemetry Stream")
+        intellivue_logs = gr.Textbox(lines=6, interactive=False, elem_classes="logs", show_label=False)
+
 
     # 📤 OUTPUT
     with gr.Column(elem_classes="section"):
@@ -215,9 +262,23 @@ body {
         inputs=[goal_input, file_upload],
         outputs=[agent_output, task_log, task_graph, pdf_download]
     )
+    
+    btn_connect.click(
+        fn=lambda: toggle_intellivue(True),
+        inputs=[],
+        outputs=[status_text, btn_connect, btn_disconnect]
+    )
+    btn_disconnect.click(
+        fn=lambda: toggle_intellivue(False),
+        inputs=[],
+        outputs=[status_text, btn_connect, btn_disconnect]
+    )
+
+    t = gr.Timer(2)
+    t.tick(fetch_intellivue_logs, inputs=None, outputs=intellivue_logs)
 
 
 if __name__ == "__main__":
     import os
     port = int(os.getenv("UI_PORT", "7860"))
-    demo.launch(server_name="0.0.0.0", server_port=port)
+    demo.launch(server_name="0.0.0.0", server_port=port, theme=gr.themes.Soft(), css=CSS)

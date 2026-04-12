@@ -40,8 +40,11 @@ uvicorn agents.core.browser.browser_agent:app --host 0.0.0.0 --port 8007 &
 echo "Starting Scheduler Agent..."
 uvicorn agents.core.scheduler.scheduler_agent:app --host 0.0.0.0 --port 8008 &
 
-echo "Starting IntelliVue Agent..."
-uvicorn agents.medical.intellivue_agent.intellivue_agent:app --host 0.0.0.0 --port 8009 &
+echo "Starting Monitoring Agent..."
+uvicorn agents.medical.monitoring_agent.monitoring_agent:app --host 0.0.0.0 --port 8010 &
+
+echo "Starting IntelliVue Polling Pipeline..."
+python -m agents.medical.intellivue_pipeline.poller &
 
 echo "Waiting for agents to start..."
 sleep 3

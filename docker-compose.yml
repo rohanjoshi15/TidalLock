@@ -66,11 +66,15 @@ services:
       - "8006:8006"
     command: ["uvicorn", "agents.core.memory.memory_agent:app", "--host", "0.0.0.0", "--port", "8006"]
 
-  intellivue:
+  monitoring:
     <<: *agent-common
     ports:
-      - "8009:8009"
-    command: ["uvicorn", "agents.medical.intellivue_agent.intellivue_agent:app", "--host", "0.0.0.0", "--port", "8009"]
+      - "8010:8010"
+    command: ["uvicorn", "agents.medical.monitoring_agent.monitoring_agent:app", "--host", "0.0.0.0", "--port", "8010"]
+
+  intellivue_pipeline:
+    <<: *agent-common
+    command: ["python", "-m", "agents.medical.intellivue_pipeline.poller"]
 
   ui:
     <<: *agent-common
@@ -84,5 +88,5 @@ services:
       - COMMS_URL=http://comms:8004
       - DATA_URL=http://data:8005
       - MEMORY_URL=http://memory:8006
-      - INTELLIVUE_URL=http://intellivue:8009
+      - MONITORING_URL=http://monitoring:8010
     command: ["python", "app.py"]

@@ -75,9 +75,13 @@ def is_simple_query(user_text: str, payload: dict, word_limit: int) -> bool:
         return False
         
     complex_keywords = {
+        # General analytical actions
         "analyze", "scan", "compare", "generate", "report", 
         "summarize", "research", "query", "database", "write",
-        "email", "send"
+        "email", "send", "extract", "find",
+        # Medical & IntelliVue domain indicators
+        "patient", "icu", "vitals", "critical", "monitor", 
+        "ward", "heart", "bp", "temperature", "alert", "status"
     }
     
     user_text_lower = user_text.lower()
@@ -131,34 +135,7 @@ async def run_planner(task_id: str, message: Message, task_store: dict) -> None:
         user_text = next((p.text for p in message.parts if p.type == "text"), "")
         payload = next((p.data for p in message.parts if p.type == "data" and p.data), {})
 
-        # --- Fast-Path Routing ---
-        if is_simple_query(user_text, payload, SIMPLE_QUERY_WORD_LIMIT):
-            append_log(task_store, task_id, f"[ROUTER] Fast-path triggered for simple query: '{user_text}'")
-            append_log(task_store, task_id, f"[LLM] Calling {LLM_PLANNER} (Simple Request) - System Prompt Length: ~140")
-            fast_start = datetime.utcnow()
-            text_out, intok, outtok = await call_llm_simple(
-                system_prompt="You are a helpful assistant. Answer the user's question directly and concisely. Do NOT use markdown codeblock unless specifically requested.",
-                user_message=user_text,
-                model=LLM_PLANNER,
-                max_tokens=MAX_TOKENS_PLANNER,
-                require_json=False
-            )
-            elapsed_fast = (datetime.utcnow() - fast_start).total_seconds()
-            append_log(task_store, task_id, f"[LLM] {LLM_PLANNER} Response received ({outtok} tokens)")
-            append_log(task_store, task_id, f"[ROUTER] Fast-path completed in {elapsed_fast:.2f}s")
-            
-            task_store[task_id].update({
-                "status": {"state": "completed", "timestamp": datetime.utcnow().isoformat()},
-                "artifacts": [{"name": "fast_path_answer", "parts": [{"type": "text", "text": text_out}], "index": 0}]
-            })
-            log_audit(task_id, "planner-fastpath", user_text, "completed", intok, outtok, 0.0, elapsed_fast)
-            return
-
         append_log(task_store, task_id, f"[ROUTER] Full workflow triggered for query: '{user_text}'")
-        # Log false positives (queries that might have been simple but were routed to full workflow)
-        if not payload and len(user_text.split()) <= SIMPLE_QUERY_WORD_LIMIT * 2:
-            append_log(task_store, task_id, f"[ROUTER LOG] Potential false positive (routed to full workflow): '{user_text}'")
-        # -------------------------
 
         with open("prompts/task_decomposition.txt", "r") as f:
             decomp_prompt = f.read()

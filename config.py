@@ -25,7 +25,7 @@ AGENTS = {
     "memory": os.getenv("MEMORY_URL", "http://localhost:8006"),
     "browser": os.getenv("BROWSER_URL", "http://localhost:8007"),
     "scheduler": os.getenv("SCHEDULER_URL", "http://localhost:8008"),
-    "intellivue": os.getenv("INTELLIVUE_URL", "http://localhost:8009")
+    "monitoring": os.getenv("MONITORING_URL", "http://localhost:8010")
 }
 
 MCP_SERVERS = {
