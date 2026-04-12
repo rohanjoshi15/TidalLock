@@ -125,7 +125,8 @@ async def _delegate_task(agent_name: str, description: str, payload: dict) -> di
                     }
                 return {"result": "No artifacts returned"}
             elif state == "failed":
-                return {"error": data["status"].get("message", "worker failed")}
+                err_msg = data["status"].get("message", "unknown worker error")
+                return {"error": f"Agent {agent_name} failed: {err_msg}"}
             await asyncio.sleep(0.5)
 
 async def run_planner(task_id: str, message: Message, task_store: dict) -> None:

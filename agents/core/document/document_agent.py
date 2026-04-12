@@ -40,7 +40,7 @@ async def run_document(task_id: str, message: Message, task_store: dict) -> None
                     extracted_text = res.get("text", str(res))
                 elif ext in ["xls", "xlsx"]:
                     res = _read_excel(file_path)
-                    extracted_text = json.dumps(res)[:6000]
+                    extracted_text = json.dumps(res)[:400000]
                 elif ext in ["doc", "docx"]:
                     res = _read_word(file_path)
                     extracted_text = res.get("text", str(res))
@@ -49,7 +49,7 @@ async def run_document(task_id: str, message: Message, task_store: dict) -> None
                     extracted_text = res.get("text", str(res))
                 else:
                     res = _convert_to_markdown(file_path)
-                    extracted_text = res.get("markdown", str(res))[:6000]
+                    extracted_text = res.get("markdown", str(res))[:400000]
             except Exception as e:
                 extracted_text = f"Failed to extract text: {str(e)}"
         

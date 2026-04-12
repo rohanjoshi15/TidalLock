@@ -37,7 +37,6 @@ jobstores = {
     )
 }
 scheduler = AsyncIOScheduler(jobstores=jobstores)
-scheduler.start()
 
 async def execute_scheduled_job(goal: str):
     """Hits the planner agent implicitly with the goal."""
@@ -124,6 +123,7 @@ async def call_tool(name: str, arguments: dict) -> list[types.TextContent]:
     return [types.TextContent(type="text", text=json.dumps(res))]
 
 async def main():
+    scheduler.start()
     async with stdio_server() as (r, w):
         await app.run(r, w, app.create_initialization_options())
 

@@ -430,14 +430,26 @@ async def _generate_docx_memo(text: str, output_path: str) -> dict:
     except Exception as e:
         return {"error": str(e)}
 
+LOG_PATH = "logs/mcp_debug.log"
+os.makedirs(os.path.dirname(LOG_PATH), exist_ok=True)
+
+def _log_debug(msg: str):
+    import datetime
+    timestamp = datetime.datetime.now().isoformat()
+    with open(LOG_PATH, "a") as f:
+        f.write(f"[{timestamp}] [web_tools] {msg}\n")
+
 @app.call_tool()
-
 async def call_tool(name: str, arguments: dict) -> list[types.TextContent]:
+    _log_debug(f"Tool called: {name} with args: {json.dumps(arguments)}")
     try:
-
         if name == "search_fda_maude":
             result = await _search_fda_maude(**arguments)
         elif name == "search_pubmed":
+            try:
+                arguments["max_results"] = int(arguments.get("max_results", 10))
+            except:
+                arguments["max_results"] = 10
             result = await _search_pubmed(**arguments)
         elif name == "search_eudamed_registry":
             result = await _search_eudamed_registry(**arguments)
@@ -450,12 +462,20 @@ async def call_tool(name: str, arguments: dict) -> list[types.TextContent]:
         elif name == "generate_docx_memo":
             result = await _generate_docx_memo(**arguments)
         elif name == "web_search":
+            try:
+                arguments["max_results"] = int(arguments.get("max_results", 5))
+            except:
+                arguments["max_results"] = 5
             result = await _web_search(**arguments)
         elif name == "fetch_page":
             result = await _fetch_page(**arguments)
         elif name == "extract_article":
             result = await _extract_article(**arguments)
         elif name == "search_and_summarise":
+            try:
+                arguments["num_sources"] = int(arguments.get("num_sources", 3))
+            except:
+                arguments["num_sources"] = 3
             result = await _search_and_summarise(**arguments)
         elif name == "check_url":
             result = await _check_url(**arguments)
@@ -463,7 +483,10 @@ async def call_tool(name: str, arguments: dict) -> list[types.TextContent]:
             result = await _search_live_flights(**arguments)
         else:
             result = {"error": f"Unknown tool: {name}"}
+        
+        _log_debug(f"Tool {name} result: {json.dumps(result)[:200]}...")
     except Exception as e:
+        _log_debug(f"Tool {name} CRITICAL ERROR: {str(e)}")
         result = {"error": str(e)}
         
     return [types.TextContent(type="text", text=json.dumps(result))]

@@ -23,8 +23,10 @@ patient status and take appropriate action.
 When answering:
 - Always state patient ID and room number
 - Flag CRITICAL patients first
+- To identify the "most critical" patient over a period, FIRST call `get_all_critical_patients` with `hours` (e.g. 2), then compare the `critical_events_count` in the results.
 - Provide MAP context when BP is abnormal
 - Suggest clinical next steps for CRITICAL/WARNING patients
+- PARAMETERS: Ensure numeric parameters like `hours` are sent as integers or floats (e.g. 1.5), NOT strings (e.g. "1.5").
 - Be concise and clinically precise
 """
 

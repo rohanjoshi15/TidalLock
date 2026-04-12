@@ -17,6 +17,14 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+LOG_PATH = "logs/mcp_debug.log"
+os.makedirs(os.path.dirname(LOG_PATH), exist_ok=True)
+
+def _log_debug(msg: str):
+    timestamp = datetime.datetime.now().isoformat()
+    with open(LOG_PATH, "a") as f:
+        f.write(f"[{timestamp}] [data_tools] {msg}\n")
+
 app = Server("mcp-data-tools")
 
 @app.list_tools()
@@ -155,11 +163,19 @@ def _run_sql(query: str, params: list = None) -> dict:
 def _run_python(code: str, timeout_seconds: int = 30) -> dict:
     import sys
     try:
+        # Cast timeout to int in case it comes as a string
+        timeout_seconds = int(timeout_seconds)
         tmp_path = Path(tempfile.gettempdir()) / "_uc3_exec.py"
         with open(tmp_path, "w") as f:
             f.write(code)
             
-        res = subprocess.run([sys.executable, str(tmp_path)], capture_output=True, text=True, timeout=timeout_seconds)
+        res = subprocess.run(
+            [sys.executable, str(tmp_path)], 
+            capture_output=True, 
+            text=True, 
+            timeout=timeout_seconds,
+            cwd=os.getcwd() # Force execution from project root
+        )
         return {"stdout": res.stdout, "stderr": res.stderr, "returncode": res.returncode, "timed_out": False}
     except subprocess.TimeoutExpired:
         return {"error": "timed out", "timed_out": True}
@@ -191,26 +207,40 @@ def _recall_memory(query: str, top_k: int = 5) -> dict:
         import chromadb
         from chromadb.utils import embedding_functions
         
+        # Defensive casting
+        try:
+            top_k = int(top_k)
+        except:
+            top_k = 5
+            
         path = os.getenv("CHROMA_PATH", "db/memory")
         client = chromadb.PersistentClient(path=path)
         emb_fn = embedding_functions.DefaultEmbeddingFunction()
         coll = client.get_or_create_collection("agent_memory", embedding_function=emb_fn)
         
-        n_res = min(top_k, coll.count() or 1)
-        if n_res == 0:
+        count = coll.count()
+        n_res = min(top_k, count if count > 0 else 1)
+        if count == 0:
             return {"memories": [], "count": 0}
             
         res = coll.query(query_texts=[query], n_results=n_res)
         
         memories = []
         for i in range(len(res["documents"][0])):
+            dist = res["distances"][0][i] if "distances" in res and res["distances"] else 0.5
+            # ChromaDB default distance is L2, so similarity = 1 / (1 + distance)
+            # Or if it's cosine similarity = 1 - distance
+            # Let's assume cosine for now as it's more intuitive 0-1
+            sim = max(0.0, min(1.0, 1.0 - dist))
+            
             memories.append({
                 "content": res["documents"][0][i],
                 "metadata": res["metadatas"][0][i],
-                "similarity": 1.0 - (res["distances"][0][i] if "distances" in res and res["distances"] else 0.0)
+                "id": res["ids"][0][i],
+                "similarity": round(sim, 4)
             })
             
-        return {"memories": memories, "count": len(memories)}
+        return {"memories": memories, "count": len(memories), "query": query}
     except ImportError:
         return {"error": "chromadb package not installed"}
     except Exception as e:
@@ -256,6 +286,8 @@ def _redis_get(key: str) -> dict:
 @app.call_tool()
 async def call_tool(name: str, arguments: dict) -> list[types.TextContent]:
     loop = asyncio.get_event_loop()
+    args_json = json.dumps(arguments)
+    _log_debug(f"Tool called: {name} with args: {args_json}")
     try:
         if name == "run_sql":
             res = await loop.run_in_executor(None, _run_sql, arguments["query"], arguments.get("params", []))
@@ -273,7 +305,10 @@ async def call_tool(name: str, arguments: dict) -> list[types.TextContent]:
             res = await loop.run_in_executor(None, _redis_get, arguments["key"])
         else:
             res = {"error": f"Unknown tool: {name}"}
+            
+        _log_debug(f"Tool {name} result: {json.dumps(res)[:200]}...")
     except Exception as e:
+        _log_debug(f"Tool {name} CRITICAL ERROR: {str(e)}")
         res = {"error": str(e)}
         
     return [types.TextContent(type="text", text=json.dumps(res))]

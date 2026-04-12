@@ -49,11 +49,14 @@ python -m agents.medical.intellivue_pipeline.poller &
 echo "Waiting for agents to start..."
 sleep 3
 
-echo "Starting UI..."
-python app.py &
+echo "Starting FastAPI Gateway (Replaces Gradio)..."
+uvicorn gateway:app --host 0.0.0.0 --port 7860 &
 
-echo "All services started! Open UI at http://localhost:7860"
-echo "Press Ctrl+C to stop all services."
+echo "=========================================================="
+echo "All Backend Services Started!"
+echo "To boot the UI, run 'npm run dev' inside the frontend/"
+echo "=========================================================="
+echo "Press Ctrl+C to stop the Python orchestration layer."
 
 # Wait indefinitely to keep the script running
 wait

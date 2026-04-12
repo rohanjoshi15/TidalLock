@@ -8,6 +8,14 @@ from mcp.server.stdio import stdio_server
 from mcp.types import Tool, TextContent
 
 VITALS_DB = os.getenv("VITALS_DB_PATH", "data/patient_vitals.db")
+LOG_PATH = "logs/mcp_debug.log"
+
+os.makedirs(os.path.dirname(LOG_PATH), exist_ok=True)
+
+def _log_debug(msg: str):
+    timestamp = datetime.now().isoformat()
+    with open(LOG_PATH, "a") as f:
+        f.write(f"[{timestamp}] [intellivue] {msg}\n")
 
 app = Server("intellivue-monitoring")
 
@@ -121,21 +129,36 @@ async def list_tools() -> list[Tool]:
 @app.call_tool()
 async def call_tool(name: str, arguments: dict) -> list[TextContent]:
     args = arguments or {}
-    if name == "get_all_patients":
-        return _get_all_patients(args.get("ward"))
-    elif name == "get_patient_vitals":
-        return _get_latest_vitals(args["patient_id"])
-    elif name == "get_all_critical_patients":
-        hours = float(args.get("hours", 1))
-        return _get_critical_patients(hours)
-    elif name == "get_patient_history":
-        hours = float(args.get("hours", 1))
-        return _get_history(args["patient_id"], hours)
-    elif name == "get_ward_summary":
-        return _get_ward_summary(args["ward"])
-    elif name == "trigger_nurse_alert":
-        return _queue_manual_alert(args["patient_id"], args["message"])
-    return [TextContent(type="text", text=f"Unknown tool: {name}")]
+    _log_debug(f"Tool called: {name} with args: {json.dumps(args)}")
+    try:
+        if name == "get_all_patients":
+            res_content = _get_all_patients(args.get("ward"))
+        elif name == "get_patient_vitals":
+            res_content = _get_latest_vitals(args["patient_id"])
+        elif name == "get_all_critical_patients":
+            try:
+                hours = float(args.get("hours", 1))
+            except:
+                hours = 1.0
+            res_content = _get_critical_patients(hours)
+        elif name == "get_patient_history":
+            try:
+                hours = float(args.get("hours", 1))
+            except:
+                hours = 1.0
+            res_content = _get_history(args["patient_id"], hours)
+        elif name == "get_ward_summary":
+            res_content = _get_ward_summary(args["ward"])
+        elif name == "trigger_nurse_alert":
+            res_content = _queue_manual_alert(args["patient_id"], args["message"])
+        else:
+            res_content = [TextContent(type="text", text=f"Unknown tool: {name}")]
+            
+        _log_debug(f"Tool {name} result: {res_content[0].text[:200]}...")
+        return res_content
+    except Exception as e:
+        _log_debug(f"Tool {name} CRITICAL ERROR: {str(e)}")
+        return [TextContent(type="text", text=json.dumps({"error": str(e)}))]
 
 def _db():
     conn = sqlite3.connect(VITALS_DB)
